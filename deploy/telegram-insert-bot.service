@@ -1,0 +1,19 @@
+[Unit]
+Description=Private structured-entry bot
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=exec
+EnvironmentFile=%t/insert-bot/credentials.env
+WorkingDirectory=%h/projects/telegram-insert-bot
+ExecStart=/usr/bin/python3 -B bot.py --data %h/.local/share/insert-bot
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target
