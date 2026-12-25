@@ -1,6 +1,7 @@
 .github/workflows/ci.yml
 .github/workflows/security.yml
 .gitignore
+AGENTS.md
 LICENSE
 README.md
 SECURITY.md
@@ -8,6 +9,7 @@ action_catalog.py
 bot.py
 capture.py
 deploy/telegram-insert-bot.service
+project-capsule.yaml
 pyproject.toml
 requirements.txt
 tests/__init__.py

@@ -1,0 +1,119 @@
+schema_version: c2.project-capsule.v1
+identity:
+  project_id: 139
+  slug: telegram-insert-bot
+  repository_id: R0150
+scope:
+  purpose: Let one authorized Telegram user capture validated rows in a local SQLite database.
+  boundaries:
+    - This public source contains a generic action catalogue and async workflow interface.
+    - Personal actions, integrations, credentials and message history stay outside the repository.
+repository:
+  canonical_workdir: ~/projects/telegram-insert-bot
+  branch_policy: Use isolated branches, review the public file list and integrate serially into main.
+architecture:
+  summary: >-
+    bot.py handles owner checks, menus and in-memory conversations.
+    action_catalog.py stores the action and field definitions. capture.py
+    resolves the enabled action again at save time and inserts the row and
+    update receipt in one transaction. workflow_registry.py resolves trusted
+    local extensions.
+  entrypoints: [bot.py]
+  important_paths:
+    - action_catalog.py
+    - capture.py
+    - workflow_registry.py
+    - deploy/telegram-insert-bot.service
+    - requirements.txt
+    - tests/test_capture.py
+    - tools/public_tree.py
+    - tools/sources.txt
+dependencies:
+  - name: Python and SQLite
+    purpose: Validate fields and persist catalogue entries, captured rows and update receipts.
+  - name: python-telegram-bot with job-queue support
+    purpose: Provide the async polling and handler interfaces pinned in requirements.txt.
+data:
+  schema: >-
+    One private database holds bot actions, ordered fields, application tables
+    and bot_receipts keyed by update_id. Pending answers live in memory.
+    Only approved insert destinations in that database are supported.
+  migrations: >-
+    Use the SQLite backup API before changes. Initialize with capture.initialize
+    and administer actions through the trusted local catalogue. Preserve receipts.
+runtime:
+  services: [telegram-insert-bot.service]
+  timers: []
+  containers: []
+devices: []
+commands:
+  setup:
+    not_applicable: Provision the pinned dependencies and private directory separately from verification.
+  build:
+    not_applicable: The bot runs directly from Python source.
+  test_targeted:
+    argv: [python3, -B, -m, unittest, tests.test_capture.Capture, -v]
+    cwd: .
+  test_full:
+    argv: &suite [python3, -B, -m, unittest, discover, -s, tests, -v]
+    cwd: .
+  lint:
+    argv: &tree [python3, -B, tools/public_tree.py]
+    cwd: .
+  deploy_install:
+    not_applicable: The host owner installs the unit and supplies credentials outside Git.
+  smoke:
+    argv: [python3, -B, -m, unittest, tests.test_capture.Chat.test_offline_roundtrip, -v]
+    cwd: .
+  verify:
+    fast:
+      argv: [bash, -ec, 'exec python3 -B "$HOME/.local/share/codex-roadmap/source/tools/project_capsule.py" --repo . --mode FAST']
+      cwd: .
+    full:
+      argv: [bash, -ec, 'exec python3 -B "$HOME/.local/share/codex-roadmap/source/tools/project_capsule.py" --repo . --mode FULL']
+      cwd: .
+safety:
+  invariants:
+    - Accept the configured owner in private chat only. Run a single poller for each token.
+    - Keep live inputs and secrets out of Git and verification. Use temporary databases and mocked replies.
+    - Only trusted local code may administer the catalogue or load workflow modules.
+  risky_operations:
+    - Polling, installing a service, sending a message or changing live rows requires separate authorization.
+  recovery:
+    - After a restart, start unfinished actions again. Check stored rows and receipts before resubmitting.
+    - Preserve new entries and reconcile receipts before restoring a verified private backup.
+acceptance:
+  - The tracked tree exactly matches tools/sources.txt and the capsule matches the registered source.
+  - Offline tests cover private chat access, input validation, duplicate updates and atomic rollback.
+  - Verify Test and Security on the published commit without contacting a Telegram account.
+references:
+  megavault: Local source registry and verification receipts
+  c2: Historical reference only. No dispatcher is required.
+freshness:
+  reviewed_commit: 28df1a390a9e8b4210b1ac4f46e41e03c9841344
+  watch_paths:
+    - action_catalog.py
+    - bot.py
+    - capture.py
+    - workflow_registry.py
+    - requirements.txt
+    - pyproject.toml
+    - deploy
+    - tests
+    - tools
+    - .github/workflows
+artifacts:
+  agents: AGENTS.md
+  architecture: bot.py
+  data_model: action_catalog.py
+  operations: README.md
+  privacy: SECURITY.md
+  public_sources: tools/sources.txt
+validation_hooks:
+  - {id: public-source-list, argv: *tree, cwd: ., safe: true}
+  - {id: offline-capture-tests, argv: *suite, cwd: ., safe: true}
+change_verification:
+  - paths: ["*.md", project-capsule.yaml, .gitignore, LICENSE, tools/sources.txt]
+    commands: [lint]
+  - paths: ["*.py", "tests/*", "deploy/*", "tools/*.py", ".github/workflows/*", requirements.txt, pyproject.toml]
+    commands: [test_full, lint]
